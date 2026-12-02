@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { Sun, Moon, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useSession, signOut } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 import { clearJwtCookie } from "@/lib/jwtSync";
 import { useRouter } from "next/navigation";
 
