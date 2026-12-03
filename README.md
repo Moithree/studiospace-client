@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StudioSpace — Peer-to-Peer Creative Workspace & Production Studio Sharing Platform
 
-## Getting Started
+**Live Site URL:** `https://your-studiospace-live-url.vercel.app`
 
-First, run the development server:
+## Key Features
+- **Interactive Studio Discovery:** Browse studios by category (Photo Studios, Sound Stages, Podcast Rooms, Music Suites, Art Workshops) or search by studio name and location.
+- **Full Host CRUD Management:** Authenticated hosts can add new studios (`/add-studio`), view owned spaces (`/my-listings`), edit details (`/studios/edit/[id]`), and delete listings with confirmation.
+- **Double-Booking Prevention:** Backend overlap validation checks existing `Confirmed` reservations before saving conflicting time slots.
+- **HTTPOnly JWT Cookie Security:** Protected write/update/delete routes verify JWT tokens stored in HTTPOnly cookies and return `401 Unauthorized` when missing or invalid.
+- **Booking Lifecycle & Cancellation:** Creators reserve slots with `Pending` status, view reservations on `/my-bookings`, and cancel pending bookings.
+- **Light / Dark Theme & Custom 404:** System-wide light/dark mode toggle, Sonner toast feedback, empty states, and a branded 404 page.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Tech Stack
+- **Frontend:** Next.js (App Router), Tailwind CSS, Sonner
+- **Authentication & Security:** BetterAuth, JWT, HTTPOnly Cookies
+- **Backend & Database:** Node.js, Express.js, MongoDB
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local Setup Steps
+1. Clone both the client and server repositories and install dependencies with `npm install` inside each folder.
+2. Create `.env` in `server-app` with `PORT=5000`, `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_URL=http://localhost:3000`.
+3. Create `.env.local` in `client-app` with `NEXT_PUBLIC_API_URL=http://localhost:5000` and BetterAuth/Google auth variables.
+4. Start the backend server (`npm run dev` or `node index.js`) and frontend app (`npm run dev`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Examiner Test Credentials
+- **Email:** `examiner.studiospace@example.com`
+- **Password:** `StudioPass1`

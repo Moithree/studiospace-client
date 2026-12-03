@@ -13,18 +13,25 @@ function JoinedEventsContent() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
   const userEmail = session?.user?.email;
 
-  useEffect(() => {
+useEffect(() => {
     if (!userEmail) return;
 
     let active = true;
-    fetch(`${apiUrl}/events/joined?email=${encodeURIComponent(userEmail)}`)
+
+    fetch(`${apiUrl}/api/joined-events`, {
+      credentials: "include",
+      cache: "no-store",
+    })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
         setJoinedEvents(Array.isArray(data) ? data : []);
-        setLoading(false);
       })
       .catch(() => {
+        if (!active) return;
+        setJoinedEvents([]);
+      })
+      .finally(() => {
         if (!active) return;
         setLoading(false);
       });
@@ -32,7 +39,7 @@ function JoinedEventsContent() {
     return () => {
       active = false;
     };
-  }, [userEmail, apiUrl]);
+  }, [apiUrl, userEmail]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-12">

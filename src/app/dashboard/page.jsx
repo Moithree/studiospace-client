@@ -1,154 +1,174 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function DashboardPage() {
-  const [items, setItems] = useState([]);
-  const [title, setTitle] = useState("");
-  const [price, setPrice] = useState("");
-  const [location, setLocation] = useState("");
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
 
-  const fetchAllItems = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_URL}/products`);
-      const data = await res.json();
-      setItems(Array.isArray(data) ? data : []);
-    } catch {
-      toast.error("Failed to load items");
-    }
-  }, []);
+  const [myStudios, setMyStudios] = useState([]);
+  const [myBookings, setMyBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!isPending && !session?.user?.email) {
+      router.replace("/login");
+    }
+  }, [isPending, session?.user?.email, router]);
+
+  useEffect(() => {
+    if (!session?.user?.email) return;
     let active = true;
 
-    fetch(`${API_URL}/products`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (active) {
-          setItems(Array.isArray(data) ? data : []);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          toast.error("Failed to load items");
-        }
-      });
+    async function loadDashboardData() {
+      try {
+        await fetch(`${API_URL}/api/jwt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            email: session.user.email,
+            name: session.user.name,
+          }),
+        });
 
+        const [studiosRes, bookingsRes] = await Promise.all([
+          fetch(`${API_URL}/api/studios/my-listings`, {
+            credentials: "include",
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/bookings`, {
+            credentials: "include",
+            cache: "no-store",
+          }),
+        ]);
+
+        const studiosData = studiosRes.ok ? await studiosRes.json() : [];
+        const bookingsData = bookingsRes.ok ? await bookingsRes.json() : [];
+
+        if (!active) return;
+        setMyStudios(Array.isArray(studiosData) ? studiosData : []);
+        setMyBookings(Array.isArray(bookingsData) ? bookingsData : []);
+      } catch {
+        if (!active) return;
+        toast.error("Could not load dashboard summary.");
+      } finally {
+        if (!active) return;
+        setLoading(false);
+      }
+    }
+
+    loadDashboardData();
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.user?.email, session?.user?.name]);
 
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    const res = await fetch(`${API_URL}/product`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, price: Number(price), location }),
-    });
-    if (res.ok) {
-      toast.success("Item added!");
-      setTitle("");
-      setPrice("");
-      setLocation("");
-      fetchAllItems();
-    } else {
-      toast.error("Failed to add item");
-    }
-  };
+  if (isPending || !session?.user?.email) {
+    return <div className="max-w-7xl mx-auto px-4 py-12">Loading dashboard...</div>;
+  }
 
-  const handlePriceUpdate = async (id, currentPrice) => {
-    const nextPrice = currentPrice + 10;
-    const res = await fetch(`${API_URL}/product/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ price: nextPrice }),
-    });
-    if (res.ok) {
-      toast.success("Price updated!");
-      fetchAllItems();
-    }
-  };
-
-  const handleDelete = async (id) => {
-    const res = await fetch(`${API_URL}/product/${id}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      toast.success("Item deleted!");
-      fetchAllItems();
-    }
-  };
+  const pendingBookings = myBookings.filter((b) => b.status === "Pending").length;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10 space-y-10">
-      <form
-        onSubmit={handleAdd}
-        className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-4 gap-4"
-      >
-        <input
-          type="text"
-          placeholder="Title"
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
-        />
-        <input
-          type="number"
-          placeholder="Price"
-          required
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
-        />
-        <input
-          type="text"
-          placeholder="Location"
-          required
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700"
-        >
-          + Add Item
-        </button>
-      </form>
+    <div className="max-w-7xl mx-auto px-4 py-10 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">StudioSpace Dashboard</h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Welcome back, {session.user.name || "Creator"} ({session.user.email})
+          </p>
+        </div>
 
-      <div className="space-y-3">
-        {items.map((item) => (
-          <div
-            key={item._id}
-            className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4"
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/add-studio"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
           >
-            <div>
-              <p className="font-semibold">{item.title}</p>
-              <p className="text-sm text-zinc-500">
-                {item.location} • ${item.price ?? 0}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handlePriceUpdate(item._id, Number(item.price || 0))}
-                className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm"
-              >
-                +$10 Price
-              </button>
-              <button
-                onClick={() => handleDelete(item._id)}
-                className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm"
-              >
-                Delete
-              </button>
-            </div>
+            + Add New Studio
+          </Link>
+          <Link
+            href="/my-listings"
+            className="px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-sm font-semibold"
+          >
+            My Studio Listings
+          </Link>
+          <Link
+            href="/my-bookings"
+            className="px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-sm font-semibold"
+          >
+            My Bookings
+          </Link>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+          <p className="text-xs text-zinc-500">My Studio Listings</p>
+          <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            {loading ? "..." : myStudios.length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+          <p className="text-xs text-zinc-500">Total Bookings</p>
+          <p className="text-3xl font-bold mt-1">{loading ? "..." : myBookings.length}</p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+          <p className="text-xs text-zinc-500">Pending Bookings</p>
+          <p className="text-3xl font-bold text-amber-500 mt-1">
+            {loading ? "..." : pendingBookings}
+          </p>
+        </div>
+      </div>
+
+      {/* Recent Studios */}
+      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Your Listed Studios</h2>
+          <Link
+            href="/my-listings"
+            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            Manage All →
+          </Link>
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-zinc-500">Loading your studios...</p>
+        ) : myStudios.length === 0 ? (
+          <div className="py-6 text-sm text-zinc-500">
+            No studios created yet. Click{" "}
+            <Link href="/add-studio" className="text-emerald-500 underline">
+              Add New Studio
+            </Link>{" "}
+            to publish your first space.
           </div>
-        ))}
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {myStudios.slice(0, 3).map((studio) => (
+              <div
+                key={studio._id}
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {studio.category}
+                  </span>
+                  <span className="font-bold">${studio.hourlyRate}/hr</span>
+                </div>
+                <h3 className="font-bold truncate">{studio.title}</h3>
+                <p className="text-xs text-zinc-500 truncate">{studio.location}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

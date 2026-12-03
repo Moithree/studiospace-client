@@ -1,84 +1,158 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
-import { signIn } from "@/lib/auth-client";
-import { syncJwtCookie } from "@/lib/jwtSync";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
-  const handleEmailLogin = async (e) => {
+  async function syncJwt(userEmail, userName) {
+    if (!userEmail) return;
+    await fetch(`${API_URL}/api/jwt`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email: userEmail, name: userName || "" }),
+    }).catch(() => {});
+  }
+
+  async function handleLogin(e) {
     e.preventDefault();
-    setLoading(true);
+    setErrorMsg("");
+
     try {
-      const { error } = await signIn.email({ email, password });
+      setLoading(true);
+      const { data, error } = await authClient.signIn.email({
+        email,
+        password,
+      });
+
       if (error) {
-        toast.error(error.message || "Invalid credentials");
-        setLoading(false);
+        const msg = error.message || "Invalid email or password.";
+        setErrorMsg(msg);
+        toast.error(msg);
         return;
       }
-      await syncJwtCookie(email);
-      toast.success("Welcome back!");
-      router.push("/dashboard");
+
+      await syncJwt(data?.user?.email || email, data?.user?.name || "");
+      toast.success("Welcome back to StudioSpace!");
+      router.push("/");
     } catch {
-      toast.error("Something went wrong during login");
+      setErrorMsg("Unable to sign in right now. Please try again.");
+      toast.error("Unable to sign in right now.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const handleGoogleLogin = async () => {
-    await signIn.social({
-      provider: "google",
-      callbackURL: "/dashboard",
-    });
-  };
+  async function handleGoogleLogin() {
+    setErrorMsg("");
+    try {
+      setLoading(true);
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      });
+    } catch {
+      setErrorMsg("Google sign-in failed.");
+      toast.error("Google sign-in failed.");
+      setLoading(false);
+    }
+  }
 
   return (
-    <div className="max-w-md mx-auto my-16 p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-      <h1 className="text-2xl font-bold mb-6">Login to StudioSpace</h1>
+    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold">Login to StudioSpace</h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Sign in to book creative spaces or manage your studio listings.
+          </p>
+        </div>
 
-      <form onSubmit={handleEmailLogin} className="space-y-4">
-        <div>
-          <label className="block text-sm mb-1">Email</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
-          />
+        {errorMsg && (
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-500 font-medium">
+            {errorMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium mb-1">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="creator@studiospace.com"
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium">Password</label>
+              <button
+                type="button"
+                onClick={() => toast.info("Contact support or use your registered password.")}
+                className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                Forgot Password
+              </button>
+            </div>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-sm transition"
+          >
+            {loading ? "Signing in..." : "Login"}
+          </button>
+        </form>
+
+        <div className="relative flex items-center justify-center text-xs text-zinc-400">
+          <span className="border-t border-zinc-200 dark:border-zinc-800 w-full" />
+          <span className="px-3 shrink-0">OR</span>
+          <span className="border-t border-zinc-200 dark:border-zinc-800 w-full" />
         </div>
-        <div>
-          <label className="block text-sm mb-1">Password</label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
-          />
-        </div>
+
         <button
-          type="submit"
+          type="button"
           disabled={loading}
-          className="w-full py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50"
+          onClick={handleGoogleLogin}
+          className="w-full py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-medium text-sm transition"
         >
-          {loading ? "Signing in..." : "Sign In"}
+          Continue with Google
         </button>
-      </form>
 
-      <button
-        onClick={handleGoogleLogin}
-        className="mt-4 w-full py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800"
-      >
-        Continue with Google
-      </button>
+        <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/register"
+            className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+          >
+            Register
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

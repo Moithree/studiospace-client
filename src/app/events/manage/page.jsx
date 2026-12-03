@@ -1,259 +1,263 @@
-// src/app/events/manage/page.jsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PrivateRoute from "@/components/PrivateRoute";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 function ManageEventsContent() {
   const { data: session } = authClient.useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingEvent, setEditingEvent] = useState(null);
-  const [updating, setUpdating] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    eventType: "Cleanup",
+    date: "",
+    location: "",
+    thumbnail: "",
+    description: "",
+  });
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-  const userEmail = session?.user?.email;
+ const userEmail = session?.user?.email;
+  const userName = session?.user?.name;
+
+  async function reloadMyEvents() {
+    try {
+      setLoading(true);
+      const res = await fetch(`${API_URL}/api/my-events`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to load your events.");
+      }
+      setEvents(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(err.message || "Failed to load your events.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    if (!userEmail) return;
-
     let active = true;
-    fetch(`${apiUrl}/events?creatorEmail=${encodeURIComponent(userEmail)}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (!active) return;
-        setEvents(Array.isArray(data) ? data : []);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        toast.error("Failed to load your events.");
-        setLoading(false);
-      });
 
+    async function initLoad() {
+      try {
+        if (userEmail) {
+          await fetch(`${API_URL}/api/jwt`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ email: userEmail, name: userName }),
+          });
+        }
+
+        const res = await fetch(`${API_URL}/api/my-events`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.message || "Failed to load your events.");
+        }
+
+        if (active) {
+          setEvents(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        if (active) {
+          toast.error(err.message || "Failed to load your events.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    initLoad();
     return () => {
       active = false;
     };
-  }, [userEmail, apiUrl, refreshKey]);
-  const handleDelete = async (id) => {
-    try {
-      const res = await fetch(`${apiUrl}/events/${id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Failed to delete event");
-      setEvents((prev) => prev.filter((item) => item._id !== id));
-      toast.success("Event deleted successfully.");
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
+  }, [userEmail, userName]);
+  function startEdit(ev) {
+    setEditingEvent(ev._id);
+    setEditForm({
+      title: ev.title || "",
+      eventType: ev.eventType || "Cleanup",
+      date: ev.date || "",
+      location: ev.location || "",
+      thumbnail: ev.thumbnail || "",
+      description: ev.description || "",
+    });
+  }
 
-  const handleUpdateSubmit = async (e) => {
+  async function handleUpdate(e, id) {
     e.preventDefault();
-    if (!editingEvent?._id) return;
-
-    setUpdating(true);
     try {
-      const res = await fetch(`${apiUrl}/events/${editingEvent._id}`, {
+      const res = await fetch(`${API_URL}/api/events/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: editingEvent.title,
-          eventType: editingEvent.eventType,
-          location: editingEvent.location,
-          eventDate: editingEvent.eventDate,
-          thumbnail: editingEvent.thumbnail,
-          description: editingEvent.description,
-        }),
+        credentials: "include",
+        body: JSON.stringify(editForm),
       });
 
-      if (!res.ok) throw new Error("Failed to update event");
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to update event.");
+      }
 
       toast.success("Event updated successfully!");
       setEditingEvent(null);
-      fetchMyEvents();
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setUpdating(false);
+      await fetchMyEvents();
+    } catch (err) {
+      toast.error(err.message || "Failed to update event.");
     }
-  };
+  }
+
+  async function handleDelete(id) {
+    try {
+      const res = await fetch(`${API_URL}/api/events/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to delete event.");
+      }
+
+      toast.success("Event deleted!");
+      setEvents((prev) => prev.filter((item) => item._id !== id));
+    } catch (err) {
+      toast.error(err.message || "Failed to delete event.");
+    }
+  }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Manage My Events</h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+    <div className="max-w-5xl mx-auto px-4 py-10 space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Manage My Events</h1>
+        <p className="text-sm text-slate-400">
           Update event details or remove events you have organized.
         </p>
       </div>
 
       {loading ? (
-        <div className="min-h-[40vh] flex items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
-        </div>
+        <p className="text-slate-400">Loading your events...</p>
       ) : events.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-zinc-300 dark:border-zinc-800 rounded-2xl">
-          <p className="text-zinc-500 dark:text-zinc-400">
-            You haven&apos;t created any events yet.
-          </p>
+        <div className="rounded-xl border border-dashed border-slate-700 p-10 text-center text-slate-400">
+          You haven&apos;t created any events yet.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
-              <tr>
-                <th className="py-3.5 px-4 font-semibold">Event</th>
-                <th className="py-3.5 px-4 font-semibold">Type</th>
-                <th className="py-3.5 px-4 font-semibold">Location</th>
-                <th className="py-3.5 px-4 font-semibold">Date</th>
-                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {events.map((event) => (
-                <tr key={event._id}>
-                  <td className="py-3.5 px-4 font-medium">{event.title}</td>
-                  <td className="py-3.5 px-4">{event.eventType}</td>
-                  <td className="py-3.5 px-4">{event.location}</td>
-                  <td className="py-3.5 px-4">
-                    {new Date(event.eventDate).toLocaleDateString("en-GB")}
-                  </td>
-                  <td className="py-3.5 px-4 text-right space-x-2">
+        <div className="space-y-4">
+          {events.map((ev) => (
+            <div
+              key={ev._id}
+              className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4"
+            >
+              {editingEvent === ev._id ? (
+                <form
+                  onSubmit={(e) => handleUpdate(e, ev._id)}
+                  className="grid grid-cols-1 md:grid-cols-2 gap-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={editForm.title}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, title: e.target.value })
+                    }
+                    className="p-2.5 rounded bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={editForm.location}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, location: e.target.value })
+                    }
+                    className="p-2.5 rounded bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <input
+                    type="date"
+                    required
+                    value={editForm.date}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, date: e.target.value })
+                    }
+                    className="p-2.5 rounded bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <input
+                    type="url"
+                    required
+                    value={editForm.thumbnail}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, thumbnail: e.target.value })
+                    }
+                    className="p-2.5 rounded bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <textarea
+                    rows={3}
+                    required
+                    value={editForm.description}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, description: e.target.value })
+                    }
+                    className="md:col-span-2 p-2.5 rounded bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <div className="md:col-span-2 flex gap-2">
                     <button
-                      onClick={() =>
-                        setEditingEvent({
-                          ...event,
-                          eventDate: event.eventDate
-                            ? new Date(event.eventDate).toISOString().split("T")[0]
-                            : "",
-                        })
-                      }
-                      className="rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold transition"
+                      type="submit"
+                      className="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-700 text-sm font-medium"
+                    >
+                      Save Changes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingEvent(null)}
+                      className="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-semibold">{ev.title}</h2>
+                    <p className="text-xs text-slate-400">
+                      {ev.eventType} • {ev.location} • {ev.date}
+                    </p>
+                    <p className="text-sm text-slate-300">{ev.description}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(ev)}
+                      className="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-sm font-medium"
                     >
                       Edit
                     </button>
                     <button
-                      onClick={() => handleDelete(event._id)}
-                      className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-semibold transition"
+                      type="button"
+                      onClick={() => handleDelete(ev._id)}
+                      className="px-3.5 py-1.5 rounded bg-red-600 hover:bg-red-700 text-sm font-medium"
                     >
                       Delete
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Edit Modal */}
-      {editingEvent && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6">
-            <h2 className="text-xl font-bold mb-4">Edit Event</h2>
-            <form onSubmit={handleUpdateSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium mb-1">Title</label>
-                <input
-                  type="text"
-                  required
-                  value={editingEvent.title}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, title: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium mb-1">Type</label>
-                  <select
-                    value={editingEvent.eventType}
-                    onChange={(e) =>
-                      setEditingEvent({
-                        ...editingEvent,
-                        eventType: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
-                  >
-                    <option value="Cleanup">Cleanup</option>
-                    <option value="Plantation">Plantation</option>
-                    <option value="Donation">Donation</option>
-                    <option value="Education">Education & Workshop</option>
-                    <option value="Healthcare">Healthcare Camp</option>
-                  </select>
+                  </div>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-medium mb-1">Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={editingEvent.eventDate}
-                    onChange={(e) =>
-                      setEditingEvent({
-                        ...editingEvent,
-                        eventDate: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1">Location</label>
-                <input
-                  type="text"
-                  required
-                  value={editingEvent.location}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, location: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={editingEvent.description}
-                  onChange={(e) =>
-                    setEditingEvent({
-                      ...editingEvent,
-                      description: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingEvent(null)}
-                  className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={updating}
-                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-sm font-semibold"
-                >
-                  {updating ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

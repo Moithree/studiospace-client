@@ -1,4 +1,3 @@
-// src/app/events/create/page.jsx
 "use client";
 
 import { useState } from "react";
@@ -41,21 +40,48 @@ function CreateEventForm() {
 
     setLoading(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-      const res = await fetch(`${apiUrl}/events`, {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+      // সেশন থাকলে ব্যাকএন্ডের JWT কুকি নিশ্চিত করে নেওয়া
+      if (session?.user?.email) {
+        await fetch(`${API_URL}/api/jwt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            email: session.user.email,
+            name: session.user.name,
+          }),
+        });
+      }
+
+      // ব্যাকএন্ডের validateEvent অনুযায়ী ফিল্ড ম্যাপ করা (eventDate -> date)
+      const payload = {
+        title: formData.title,
+        description: formData.description,
+        eventType: formData.eventType,
+        thumbnail: formData.thumbnail,
+        location: formData.location,
+        date: formData.eventDate,
+      };
+
+      const res = await fetch(`${API_URL}/api/events`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          creatorEmail: session?.user?.email,
-          creatorName: session?.user?.name,
-        }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Failed to create event");
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to create event");
+      }
 
       toast.success("Social development event created successfully!");
-      router.push("/events/upcoming");
+      router.push("/events");
     } catch (err) {
       toast.error(err.message || "Something went wrong while creating event.");
     } finally {
