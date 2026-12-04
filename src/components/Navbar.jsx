@@ -50,12 +50,13 @@ export default function Navbar() {
     });
   }
 
-  async function handleLogout() {
+ async function handleLogout() {
     try {
       await fetch(`${API_URL}/api/logout`, {
         method: "POST",
         credentials: "include",
-      });
+      }).catch(() => {}); // সার্ভার রেসপন্স না করলেও যেন নিচের signOut না আটকায়
+
       await authClient.signOut();
       toast.success("Logged out successfully");
       setMenuOpen(false);
@@ -64,7 +65,6 @@ export default function Navbar() {
       toast.error("Failed to logout");
     }
   }
-
   const user = session?.user;
 
   return (
