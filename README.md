@@ -33,3 +33,20 @@
 - Frontend: Next.js, React, Tailwind CSS
 - Backend: Node.js, Express.js, MongoDB
 - Authentication & Deployment: Auth cookies/JWT, Vercel
+
+## Local Setup
+1. Install dependencies: 
+pm install
+2. Configure environment variables in .env.local
+3. Start development server: 
+pm run dev
+"@ | Add-Content -Path "README.md" -Encoding utf8
+git add README.md
+git commit -m "docs: add local setup guide to README"
+
+@"
+
+## Live Deployment & Test Credentials
+- Live URL: <YOUR_VERCEL_LIVE_URL>
+- Test Email: <YOUR_TEST_EMAIL>
+- Test Password: <YOUR_TEST_PASSWORD>
