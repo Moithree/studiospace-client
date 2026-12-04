@@ -28,3 +28,8 @@
 - Browse studios with search and filtering
 - Protected studio creation, details, and booking flow
 - Booking overlap prevention and user booking management
+
+## Tech Stack
+- Frontend: Next.js, React, Tailwind CSS
+- Backend: Node.js, Express.js, MongoDB
+- Authentication & Deployment: Auth cookies/JWT, Vercel
