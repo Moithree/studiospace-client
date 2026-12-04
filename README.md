@@ -47,6 +47,6 @@ git commit -m "docs: add local setup guide to README"
 @"
 
 ## Live Deployment & Test Credentials
-- Live URL: studiospace-client-taupe.vercel.app
-- Test Email: <YOUR_TEST_EMAIL>
-- Test Password: <YOUR_TEST_PASSWORD>
+- Live URL: https://studiospace-client-taupe.vercel.app
+- Test Email: testuser@studiospace.app
+- Test Password: Moithree
