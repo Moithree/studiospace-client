@@ -1,6 +1,6 @@
 # StudioSpace — Peer-to-Peer Creative Workspace & Production Studio Sharing Platform
 
-**Live Site URL:** `https://your-studiospace-live-url.vercel.app`
+**Live Site URL:** `https://studiospace-client-taupe.vercel.app`
 
 ## Key Features
 - **Interactive Studio Discovery:** Browse studios by category (Photo Studios, Sound Stages, Podcast Rooms, Music Suites, Art Workshops) or search by studio name and location.
@@ -24,3 +24,7 @@
 ## Examiner Test Credentials
 - **Email:** `examiner.studiospace@example.com`
 - **Password:** `StudioPass1`
+## Key Features
+- Browse studios with search and filtering
+- Protected studio creation, details, and booking flow
+- Booking overlap prevention and user booking management
